@@ -19,7 +19,6 @@
     .btn-clear { width: 100%; background: #ef4444; color: white; border: none; padding: 10px; border-radius: 10px; font-size: 0.95rem; margin-top: 8px; cursor: pointer; }
     .badge { display: inline-block; background: #e0f2fe; color: #0369a1; padding: 4px 8px; border-radius: 6px; font-size: 0.85rem; margin: 2px; }
     
-    /* Message éphémère (Toast) */
     #toast {
       visibility: hidden;
       min-width: 280px;
@@ -100,12 +99,12 @@
   }
 
   function calculerDateExacteOuverture(texteRando) {
-    // Extrait par exemple "10 Décembre" depuis "Jeudi 10 Décembre 08H30..."
-    const m = texteRando.match(/\w+\s+(\d{1,2})\s+([a-zA-ZéûÉÛ]+)/);
-    if (!m) return null;
-    const jour = parseInt(m[1], 10);
-    const moisIndex = MOIS_MAP[m[2].toLowerCase()];
-    if (moisIndex === undefined) return null;
+    const mots = texteRando.trim().split(/\s+/);
+    if (mots.length < 3) return null;
+    
+    const jour = parseInt(mots.at(1), 10);
+    const moisIndex = MOIS_MAP[mots.at(2).toLowerCase()];
+    if (isNaN(jour) || moisIndex === undefined) return null;
 
     const maintenant = new Date();
     let dateRando = new Date(maintenant.getFullYear(), moisIndex, jour, 7, 0, 0);
@@ -113,11 +112,10 @@
       dateRando.setFullYear(dateRando.getFullYear() + 1);
     }
 
-    // L'inscription ouvre exactement 3 jours avant (J-3 : Lundi pour Jeudi, Jeudi pour Dimanche)
     const dateOuverture = new Date(dateRando.getTime() - 3 * 86400000);
-    const nomJour = JOURS_FR[dateOuverture.getDay()];
+    const nomJour = JOURS_FR.at(dateOuverture.getDay());
     const numJour = String(dateOuverture.getDate()).padStart(2, "0");
-    const nomMois = MOIS_FR[dateOuverture.getMonth()];
+    const nomMois = MOIS_FR.at(dateOuverture.getMonth());
 
     return `${nomJour} ${numJour} ${nomMois}`;
   }
@@ -251,5 +249,8 @@
         afficherToast(`🗑️ Programmation annulée pour ${user}.`);
       } else {
         const randoObj = listeRandos.find(r => r.id === randoSelectionnee);
+        const dateExacte = randoObj ? calculerDateExacteOuverture(randoObj.texte) : null;
+        const quand = dateExacte ? `le ${dateExacte} à 7h00` : "à 7h00";
+
 
     
