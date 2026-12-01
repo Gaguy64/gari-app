@@ -47,9 +47,7 @@
   </div>
 
 <script>
-  // ⚠️ REMPLACEZ CI-DESSOUS PAR VOTRE PSEUDO GITHUB (ex: "Gaguy64")
   const OWNER = "Gaguy64";
-  // Le dépôt privé où sont stockés randos.json et choix.json :
   const REPO = "gari-sanary";
 
   let token = localStorage.getItem("gari_gh_token") || "";
@@ -72,13 +70,12 @@
 
   async function apiGitHub(path, options = {}) {
     const domaine = ["api", "github", "com"].join(".");
-    const url = `https://${domaine}/repos/${OWNER}/${REPO}/contents/${path}?t=${Date.now()}`;
-    console.log("Appel API vers :", url);
-
+    const url = "https://" + domaine + "/repos/" + OWNER + "/" + REPO + "/contents/" + path + "?t=" + Date.now();
+    
     const res = await fetch(url, {
       ...options,
       headers: {
-        "Authorization": `Bearer ${token}`,
+        "Authorization": "Bearer " + token,
         "Accept": "application/vnd.github+json",
         ...(options.headers || {})
       }
@@ -89,8 +86,6 @@
       location.reload();
     }
     return res.json();
-  }
-
   }
 
   function decoderBase64Utf8(b64) {
@@ -132,7 +127,7 @@
       afficherRecapGroupe();
       afficherSelectionActuelle();
     } catch (e) {
-      document.getElementById("randos-list").textContent = "Erreur de chargement. Vérifiez votre clé ou le nom du dépôt.";
+      document.getElementById("randos-list").textContent = "Erreur de chargement : " + e.message;
     }
   }
 
@@ -169,7 +164,7 @@
     const res = await apiGitHub("choix.json", {
       method: "PUT",
       body: JSON.stringify({
-        message: `Choix ${user}`,
+        message: "Choix " + user,
         content: encoderBase64Utf8(JSON.stringify(choixActuels, null, 2)),
         sha: frais.sha
       })
