@@ -12,8 +12,8 @@
     select, input { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 1rem; box-sizing: border-box; margin-bottom: 12px; }
     .rando-btn { display: block; width: 100%; text-align: left; background: #f8fafc; border: 2px solid #e2e8f0; border-radius: 10px; padding: 12px; margin-bottom: 10px; cursor: pointer; transition: 0.2s; }
     .rando-btn.selected { border-color: #0f766e; background: #f0fdfa; }
-    .rando-id { font-weight: bold; color: #0f766e; font-size: 0.9rem; display: flex; justify-content: space-between; }
-    .rando-ouv { font-weight: normal; color: #0369a1; font-size: 0.8rem; background: #e0f2fe; padding: 2px 6px; border-radius: 4px; }
+    .rando-id { font-weight: bold; color: #0f766e; font-size: 0.9rem; display: flex; justify-content: space-between; align-items: center; }
+    .rando-ouv { font-weight: 600; color: #0369a1; font-size: 0.8rem; background: #e0f2fe; padding: 3px 8px; border-radius: 6px; }
     .rando-txt { font-size: 0.95rem; margin-top: 6px; line-height: 1.35; }
     .btn-primary { width: 100%; background: #0f766e; color: white; border: none; padding: 14px; border-radius: 10px; font-size: 1.05rem; font-weight: bold; cursor: pointer; }
     .btn-clear { width: 100%; background: #ef4444; color: white; border: none; padding: 10px; border-radius: 10px; font-size: 0.95rem; margin-top: 8px; cursor: pointer; }
@@ -28,14 +28,15 @@
       color: #fff;
       text-align: center;
       border-radius: 12px;
-      padding: 16px 20px;
+      padding: 18px 22px;
       position: fixed;
       z-index: 1000;
       left: 50%;
       bottom: 30px;
       transform: translateX(-50%);
-      font-size: 1rem;
+      font-size: 1.05rem;
       font-weight: 600;
+      line-height: 1.4;
       box-shadow: 0 8px 20px rgba(0,0,0,0.25);
       opacity: 0;
       transition: opacity 0.4s, bottom 0.4s;
@@ -72,12 +73,19 @@
     </div>
   </div>
 
-  <!-- Bannière de message éphémère -->
   <div id="toast"></div>
 
 <script>
   const OWNER = "Gaguy64";
   const REPO = "gari-sanary";
+
+  const MOIS_MAP = {
+    "janvier": 0, "février": 1, "fevrier": 1, "mars": 2, "avril": 3,
+    "mai": 4, "juin": 5, "juillet": 6, "août": 7, "aout": 7,
+    "septembre": 8, "octobre": 9, "novembre": 10, "décembre": 11, "decembre": 11
+  };
+  const JOURS_FR = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+  const MOIS_FR = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
 
   let token = localStorage.getItem("gari_gh_token") || "";
   let choixActuels = {};
@@ -91,6 +99,29 @@
     chargerDonnees();
   }
 
+  function calculerDateExacteOuverture(texteRando) {
+    // Extrait par exemple "10 Décembre" depuis "Jeudi 10 Décembre 08H30..."
+    const m = texteRando.match(/\w+\s+(\d{1,2})\s+([a-zA-ZéûÉÛ]+)/);
+    if (!m) return null;
+    const jour = parseInt(m[1], 10);
+    const moisIndex = MOIS_MAP[m[2].toLowerCase()];
+    if (moisIndex === undefined) return null;
+
+    const maintenant = new Date();
+    let dateRando = new Date(maintenant.getFullYear(), moisIndex, jour, 7, 0, 0);
+    if (dateRando < new Date(maintenant.getTime() - 2 * 86400000)) {
+      dateRando.setFullYear(dateRando.getFullYear() + 1);
+    }
+
+    // L'inscription ouvre exactement 3 jours avant (J-3 : Lundi pour Jeudi, Jeudi pour Dimanche)
+    const dateOuverture = new Date(dateRando.getTime() - 3 * 86400000);
+    const nomJour = JOURS_FR[dateOuverture.getDay()];
+    const numJour = String(dateOuverture.getDate()).padStart(2, "0");
+    const nomMois = MOIS_FR[dateOuverture.getMonth()];
+
+    return `${nomJour} ${numJour} ${nomMois}`;
+  }
+
   function afficherToast(message, estErreur = false) {
     const toast = document.getElementById("toast");
     toast.textContent = message;
@@ -98,7 +129,7 @@
     toast.className = "show";
     setTimeout(() => {
       toast.className = toast.className.replace("show", "");
-    }, 4500);
+    }, 5000);
   }
 
   function sauvegarderToken() {
@@ -147,8 +178,9 @@
         const btn = document.createElement("button");
         btn.className = "rando-btn";
         btn.dataset.id = r.id;
-        const infoOuv = r.jour_ouverture ? `<span class="rando-ouv">Tir : ${r.jour_ouverture} 7h</span>` : "";
-        btn.innerHTML = `<div class="rando-id"><span>Rando N° ${r.id}</span>${infoOuv}</div><div class="rando-txt">${r.texte}</div>`;
+        const dateOuv = calculerDateExacteOuverture(r.texte);
+        const badgeOuv = dateOuv ? `<span class="rando-ouv">Tir : ${dateOuv} à 7h00</span>` : "";
+        btn.innerHTML = `<div class="rando-id"><span>Rando N° ${r.id}</span>${badgeOuv}</div><div class="rando-txt">${r.texte}</div>`;
         btn.onclick = () => selectionnerRando(r.id);
         container.appendChild(btn);
       });
@@ -219,19 +251,5 @@
         afficherToast(`🗑️ Programmation annulée pour ${user}.`);
       } else {
         const randoObj = listeRandos.find(r => r.id === randoSelectionnee);
-        const jourOuv = (randoObj && randoObj.jour_ouverture) ? randoObj.jour_ouverture : "le jour prévu";
-        afficherToast(`🎉 Bravo ${user}, votre inscription est programmée pour ${jourOuv} à 7h00 !`);
-      }
-    } else {
-      afficherToast("❌ Erreur lors de l'enregistrement.", true);
-    }
-  }
-
-  function annulerChoix() {
-    enregistrerChoix(true);
-  }
-</script>
-</body>
-</html>
 
     
