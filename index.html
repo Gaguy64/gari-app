@@ -12,12 +12,39 @@
     select, input { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 1rem; box-sizing: border-box; margin-bottom: 12px; }
     .rando-btn { display: block; width: 100%; text-align: left; background: #f8fafc; border: 2px solid #e2e8f0; border-radius: 10px; padding: 12px; margin-bottom: 10px; cursor: pointer; transition: 0.2s; }
     .rando-btn.selected { border-color: #0f766e; background: #f0fdfa; }
-    .rando-id { font-weight: bold; color: #0f766e; font-size: 0.9rem; }
-    .rando-txt { font-size: 0.95rem; margin-top: 4px; line-height: 1.35; }
+    .rando-id { font-weight: bold; color: #0f766e; font-size: 0.9rem; display: flex; justify-content: space-between; }
+    .rando-ouv { font-weight: normal; color: #0369a1; font-size: 0.8rem; background: #e0f2fe; padding: 2px 6px; border-radius: 4px; }
+    .rando-txt { font-size: 0.95rem; margin-top: 6px; line-height: 1.35; }
     .btn-primary { width: 100%; background: #0f766e; color: white; border: none; padding: 14px; border-radius: 10px; font-size: 1.05rem; font-weight: bold; cursor: pointer; }
     .btn-clear { width: 100%; background: #ef4444; color: white; border: none; padding: 10px; border-radius: 10px; font-size: 0.95rem; margin-top: 8px; cursor: pointer; }
-    .status { text-align: center; font-weight: 600; margin-top: 12px; color: #0f766e; }
     .badge { display: inline-block; background: #e0f2fe; color: #0369a1; padding: 4px 8px; border-radius: 6px; font-size: 0.85rem; margin: 2px; }
+    
+    /* Message éphémère (Toast) */
+    #toast {
+      visibility: hidden;
+      min-width: 280px;
+      max-width: 90%;
+      background-color: #065f46;
+      color: #fff;
+      text-align: center;
+      border-radius: 12px;
+      padding: 16px 20px;
+      position: fixed;
+      z-index: 1000;
+      left: 50%;
+      bottom: 30px;
+      transform: translateX(-50%);
+      font-size: 1rem;
+      font-weight: 600;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+      opacity: 0;
+      transition: opacity 0.4s, bottom 0.4s;
+    }
+    #toast.show {
+      visibility: visible;
+      opacity: 1;
+      bottom: 45px;
+    }
   </style>
 </head>
 <body>
@@ -38,13 +65,15 @@
     </div>
 
     <div class="card">
-      <label>Choisissez votre randonnée :</label>
+      <label>Choisissez votre randonnée à venir :</label>
       <div id="randos-list">Chargement des randonnées...</div>
       <button class="btn-primary" onclick="enregistrerChoix()">Valider mon choix</button>
       <button class="btn-clear" onclick="annulerChoix()">Annuler mon inscription</button>
-      <div id="status-msg" class="status"></div>
     </div>
   </div>
+
+  <!-- Bannière de message éphémère -->
+  <div id="toast"></div>
 
 <script>
   const OWNER = "Gaguy64";
@@ -52,6 +81,7 @@
 
   let token = localStorage.getItem("gari_gh_token") || "";
   let choixActuels = {};
+  let listeRandos = [];
   let randoSelectionnee = "";
 
   if (!token) {
@@ -59,6 +89,16 @@
   } else {
     document.getElementById("main-box").style.display = "block";
     chargerDonnees();
+  }
+
+  function afficherToast(message, estErreur = false) {
+    const toast = document.getElementById("toast");
+    toast.textContent = message;
+    toast.style.backgroundColor = estErreur ? "#b91c1c" : "#065f46";
+    toast.className = "show";
+    setTimeout(() => {
+      toast.className = toast.className.replace("show", "");
+    }, 4500);
   }
 
   function sauvegarderToken() {
@@ -99,15 +139,16 @@
   async function chargerDonnees() {
     try {
       const dataRandos = await apiGitHub("randos.json");
-      const randos = JSON.parse(decoderBase64Utf8(dataRandos.content));
+      listeRandos = JSON.parse(decoderBase64Utf8(dataRandos.content));
 
       const container = document.getElementById("randos-list");
       container.innerHTML = "";
-      randos.forEach(r => {
+      listeRandos.forEach(r => {
         const btn = document.createElement("button");
         btn.className = "rando-btn";
         btn.dataset.id = r.id;
-        btn.innerHTML = `<div class="rando-id">Rando N° ${r.id}</div><div class="rando-txt">${r.texte}</div>`;
+        const infoOuv = r.jour_ouverture ? `<span class="rando-ouv">Tir : ${r.jour_ouverture} 7h</span>` : "";
+        btn.innerHTML = `<div class="rando-id"><span>Rando N° ${r.id}</span>${infoOuv}</div><div class="rando-txt">${r.texte}</div>`;
         btn.onclick = () => selectionnerRando(r.id);
         container.appendChild(btn);
       });
@@ -141,7 +182,6 @@
   function afficherSelectionActuelle() {
     const user = document.getElementById("user-select").value;
     selectionnerRando(choixActuels[user] || "");
-    document.getElementById("status-msg").textContent = "";
   }
 
   function afficherRecapGroupe() {
@@ -154,8 +194,10 @@
 
   async function enregistrerChoix(vider = false) {
     const user = document.getElementById("user-select").value;
-    const status = document.getElementById("status-msg");
-    status.textContent = "Enregistrement en cours...";
+    if (!vider && !randoSelectionnee) {
+      afficherToast("⚠️ Veuillez d'abord sélectionner une randonnée.", true);
+      return;
+    }
 
     const frais = await apiGitHub("choix.json");
     choixActuels = JSON.parse(decoderBase64Utf8(frais.content));
@@ -171,11 +213,17 @@
     });
 
     if (res.content) {
-      status.textContent = vider ? `✅ Inscription annulée pour ${user}` : `✅ Rando N° ${randoSelectionnee} programmée pour ${user} !`;
       afficherRecapGroupe();
-      if (vider) selectionnerRando("");
+      if (vider) {
+        selectionnerRando("");
+        afficherToast(`🗑️ Programmation annulée pour ${user}.`);
+      } else {
+        const randoObj = listeRandos.find(r => r.id === randoSelectionnee);
+        const jourOuv = (randoObj && randoObj.jour_ouverture) ? randoObj.jour_ouverture : "le jour prévu";
+        afficherToast(`🎉 Bravo ${user}, votre inscription est programmée pour ${jourOuv} à 7h00 !`);
+      }
     } else {
-      status.textContent = "❌ Erreur lors de l'enregistrement.";
+      afficherToast("❌ Erreur lors de l'enregistrement.", true);
     }
   }
 
@@ -185,3 +233,5 @@
 </script>
 </body>
 </html>
+
+    
