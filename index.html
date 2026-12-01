@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Randonneurs Sanaryens - Inscription Auto</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f4f6f8; margin: 0; padding: 16px; color: #1f2937; }
+    .card { background: white; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+    h1 { font-size: 1.3rem; margin: 0 0 12px; color: #0f766e; text-align: center; }
+    label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 0.95rem; }
+    select, input { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 1rem; box-sizing: border-box; margin-bottom: 12px; }
+    .rando-btn { display: block; width: 100%; text-align: left; background: #f8fafc; border: 2px solid #e2e8f0; border-radius: 10px; padding: 12px; margin-bottom: 10px; cursor: pointer; transition: 0.2s; }
+    .rando-btn.selected { border-color: #0f766e; background: #f0fdfa; }
+    .rando-id { font-weight: bold; color: #0f766e; font-size: 0.9rem; }
+    .rando-txt { font-size: 0.95rem; margin-top: 4px; line-height: 1.35; }
+    .btn-primary { width: 100%; background: #0f766e; color: white; border: none; padding: 14px; border-radius: 10px; font-size: 1.05rem; font-weight: bold; cursor: pointer; }
+    .btn-clear { width: 100%; background: #ef4444; color: white; border: none; padding: 10px; border-radius: 10px; font-size: 0.95rem; margin-top: 8px; cursor: pointer; }
+    .status { text-align: center; font-weight: 600; margin-top: 12px; color: #0f766e; }
+    .badge { display: inline-block; background: #e0f2fe; color: #0369a1; padding: 4px 8px; border-radius: 6px; font-size: 0.85rem; margin: 2px; }
+  </style>
+</head>
+<body>
+
+  <h1>🥾 Inscription Rando 7h00</h1>
+
+  <div id="config-box" class="card" style="display:none;">
+    <label>Clé d'accès du groupe (Token GitHub) :</label>
+    <input type="password" id="token-input" placeholder="github_pat_...">
+    <button class="btn-primary" onclick="sauvegarderToken()">Activer sur ce téléphone</button>
+  </div>
+
+  <div id="main-box" style="display:none;">
+    <div class="card">
+      <label for="user-select">Qui souhaite s'inscrire ?</label>
+      <select id="user-select" onchange="afficherSelectionActuelle()"></select>
+      <div id="recap-groupe" style="margin-top: 8px;"></div>
+    </div>
+
+    <div class="card">
+      <label>Choisissez votre randonnée :</label>
+      <div id="randos-list">Chargement des randonnées...</div>
+      <button class="btn-primary" onclick="enregistrerChoix()">Valider mon choix</button>
+      <button class="btn-clear" onclick="annulerChoix()">Annuler mon inscription</button>
+      <div id="status-msg" class="status"></div>
+    </div>
+  </div>
+
+<script>
+  // ⚠️ REMPLACEZ CI-DESSOUS PAR VOTRE PSEUDO GITHUB (ex: "Gaguy64")
+  const OWNER = "Gaguy64";
+  // Le dépôt privé où sont stockés randos.json et choix.json :
+  const REPO = "gari-sanary";
+
+  let token = localStorage.getItem("gari_gh_token") || "";
+  let choixActuels = {};
+  let randoSelectionnee = "";
+
+  if (!token) {
+    document.getElementById("config-box").style.display = "block";
+  } else {
+    document.getElementById("main-box").style.display = "block";
+    chargerDonnees();
+  }
+
+  function sauvegarderToken() {
+    const val = document.getElementById("token-input").value.trim();
+    if (!val) return alert("Veuillez coller la clé d'accès.");
+    localStorage.setItem("gari_gh_token", val);
+    location.reload();
+  }
+
+  async function apiGitHub(path, options = {}) {
+    const res = await fetch(`https://github.com{OWNER}/${REPO}/contents/${path}?t=${Date.now()}`, {
+      ...options,
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Accept": "application/vnd.github+json",
+        ...(options.headers || {})
+      }
+    });
+    if (res.status === 401) {
+      localStorage.removeItem("gari_gh_token");
+      alert("Clé d'accès invalide ou expirée.");
+      location.reload();
+    }
+    return res.json();
+  }
+
+  function decoderBase64Utf8(b64) {
+    return decodeURIComponent(escape(atob(b64.replace(/\n/g, ""))));
+  }
+
+  function encoderBase64Utf8(str) {
+    return btoa(unescape(encodeURIComponent(str)));
+  }
+
+  async function chargerDonnees() {
+    try {
+      const dataRandos = await apiGitHub("randos.json");
+      const randos = JSON.parse(decoderBase64Utf8(dataRandos.content));
+
+      const container = document.getElementById("randos-list");
+      container.innerHTML = "";
+      randos.forEach(r => {
+        const btn = document.createElement("button");
+        btn.className = "rando-btn";
+        btn.dataset.id = r.id;
+        btn.innerHTML = `<div class="rando-id">Rando N° ${r.id}</div><div class="rando-txt">${r.texte}</div>`;
+        btn.onclick = () => selectionnerRando(r.id);
+        container.appendChild(btn);
+      });
+
+      const dataChoix = await apiGitHub("choix.json");
+      choixActuels = JSON.parse(decoderBase64Utf8(dataChoix.content));
+
+      const select = document.getElementById("user-select");
+      select.innerHTML = "";
+      Object.keys(choixActuels).forEach(nom => {
+        const opt = document.createElement("option");
+        opt.value = nom;
+        opt.textContent = nom;
+        select.appendChild(opt);
+      });
+
+      afficherRecapGroupe();
+      afficherSelectionActuelle();
+    } catch (e) {
+      document.getElementById("randos-list").textContent = "Erreur de chargement. Vérifiez votre clé ou le nom du dépôt.";
+    }
+  }
+
+  function selectionnerRando(id) {
+    randoSelectionnee = id;
+    document.querySelectorAll(".rando-btn").forEach(b => {
+      b.classList.toggle("selected", b.dataset.id === id);
+    });
+  }
+
+  function afficherSelectionActuelle() {
+    const user = document.getElementById("user-select").value;
+    selectionnerRando(choixActuels[user] || "");
+    document.getElementById("status-msg").textContent = "";
+  }
+
+  function afficherRecapGroupe() {
+    const recap = document.getElementById("recap-groupe");
+    recap.innerHTML = "<small>Programmations actives :</small><br>";
+    for (const [nom, id] of Object.entries(choixActuels)) {
+      recap.innerHTML += `<span class="badge">${nom} : ${id ? "N° " + id : "Aucune"}</span>`;
+    }
+  }
+
+  async function enregistrerChoix(vider = false) {
+    const user = document.getElementById("user-select").value;
+    const status = document.getElementById("status-msg");
+    status.textContent = "Enregistrement en cours...";
+
+    const frais = await apiGitHub("choix.json");
+    choixActuels = JSON.parse(decoderBase64Utf8(frais.content));
+    choixActuels[user] = vider ? "" : randoSelectionnee;
+
+    const res = await apiGitHub("choix.json", {
+      method: "PUT",
+      body: JSON.stringify({
+        message: `Choix ${user}`,
+        content: encoderBase64Utf8(JSON.stringify(choixActuels, null, 2)),
+        sha: frais.sha
+      })
+    });
+
+    if (res.content) {
+      status.textContent = vider ? `✅ Inscription annulée pour ${user}` : `✅ Rando N° ${randoSelectionnee} programmée pour ${user} !`;
+      afficherRecapGroupe();
+      if (vider) selectionnerRando("");
+    } else {
+      status.textContent = "❌ Erreur lors de l'enregistrement.";
+    }
+  }
+
+  function annulerChoix() {
+    enregistrerChoix(true);
+  }
+</script>
+</body>
+</html>
