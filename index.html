@@ -71,7 +71,7 @@
   }
 
   async function apiGitHub(path, options = {}) {
-    const res = await fetch(`https://github.com{OWNER}/${REPO}/contents/${path}?t=${Date.now()}`, {
+    const res = await fetch(`https:// api.github.com /repos/${OWNER}/${REPO}/contents/${path}?t=${Date.now()}`, {
       ...options,
       headers: {
         "Authorization": `Bearer ${token}`,
