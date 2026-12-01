@@ -79,14 +79,6 @@
   const OWNER = "Gaguy64";
   const REPO = "gari-sanary";
 
-  const MOIS_MAP = {
-    "janvier": 0, "février": 1, "fevrier": 1, "mars": 2, "avril": 3,
-    "mai": 4, "juin": 5, "juillet": 6, "août": 7, "aout": 7,
-    "septembre": 8, "octobre": 9, "novembre": 10, "décembre": 11, "decembre": 11
-  };
-  const JOURS_FR = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
-  const MOIS_FR = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
-
   let token = localStorage.getItem("gari_gh_token") || "";
   let choixActuels = {};
   let listeRandos = [];
@@ -99,27 +91,6 @@
     chargerDonnees();
   }
 
-  function dateOuvertureExacte(texteRando) {
-    const mots = texteRando.trim().split(/\s+/);
-    const jourStr = mots.slice(1, 2).join("");
-    const moisStr = mots.slice(2, 3).join("").toLowerCase();
-    const jour = parseInt(jourStr, 10);
-    const moisIndex = MOIS_MAP[moisStr];
-    if (isNaN(jour) || moisIndex === undefined) return "";
-
-    const maintenant = new Date();
-    let dateRando = new Date(maintenant.getFullYear(), moisIndex, jour, 7, 0, 0);
-    if (dateRando < new Date(maintenant.getTime() - 2 * 86400000)) {
-      dateRando.setFullYear(dateRando.getFullYear() + 1);
-    }
-
-    const dateOuv = new Date(dateRando.getTime() - 3 * 86400000);
-    const nomJour = JOURS_FR.slice(dateOuv.getDay(), dateOuv.getDay() + 1).join("");
-    const numJour = String(dateOuv.getDate()).padStart(2, "0");
-    const nomMois = MOIS_FR.slice(dateOuv.getMonth(), dateOuv.getMonth() + 1).join("");
-    return nomJour + " " + numJour + " " + nomMois;
-  }
-
   function afficherToast(message, estErreur = false) {
     const toast = document.getElementById("toast");
     toast.textContent = message;
@@ -127,7 +98,7 @@
     toast.className = "show";
     setTimeout(() => {
       toast.className = toast.className.replace("show", "");
-    }, 5000);
+    }, 4500);
   }
 
   function sauvegarderToken() {
@@ -176,8 +147,7 @@
         const btn = document.createElement("button");
         btn.className = "rando-btn";
         btn.dataset.id = r.id;
-        const dateExacte = r.jour_ouverture || dateOuvertureExacte(r.texte);
-        const infoOuv = dateExacte ? `<span class="rando-ouv">Tir : ${dateExacte} à 7h00</span>` : "";
+        const infoOuv = r.jour_ouverture ? `<span class="rando-ouv">Tir : ${r.jour_ouverture} 7h</span>` : "";
         btn.innerHTML = `<div class="rando-id"><span>Rando N° ${r.id}</span>${infoOuv}</div><div class="rando-txt">${r.texte}</div>`;
         btn.onclick = () => selectionnerRando(r.id);
         container.appendChild(btn);
@@ -249,3 +219,17 @@
         afficherToast(`🗑️ Programmation annulée pour ${user}.`);
       } else {
         const randoObj = listeRandos.find(r => r.id === randoSelectionnee);
+        const jourOuv = (randoObj && randoObj.jour_ouverture) ? randoObj.jour_ouverture : "le jour prévu";
+        afficherToast(`🎉 Bravo ${user}, votre inscription est programmée pour ${jourOuv} à 7h00 !`);
+      }
+    } else {
+      afficherToast("❌ Erreur lors de l'enregistrement.", true);
+    }
+  }
+
+  function annulerChoix() {
+    enregistrerChoix(true);
+  }
+</script>
+</body>
+</html>
